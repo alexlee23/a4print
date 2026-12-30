@@ -1,0 +1,5 @@
+node_modules/
+worker/wrangler.toml
+worker/.dev.vars
+.wrangler/
+.env

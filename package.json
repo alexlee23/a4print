@@ -1,0 +1,14 @@
+{
+  "name": "a4print",
+  "version": "1.0.0",
+  "private": true,
+  "description": "검색 → 이미지 선택 → A4 넘버링 배치 → 여백 선택 → 300DPI PDF/ZIP/인쇄 (정적 웹앱)",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server . -p 8080 -c-1",
+    "check": "node --check js/app.js && node --check js/layout.js && node --check js/search.js && node --check js/render.js",
+    "worker:dev": "cd worker && npx --yes wrangler dev",
+    "worker:deploy": "cd worker && npx --yes wrangler deploy"
+  },
+  "license": "MIT"
+}

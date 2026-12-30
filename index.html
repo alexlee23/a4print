@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A4 이미지 출력기 · a4print</title>
+<meta name="description" content="이미지를 검색·선택해 A4에 번호를 붙여 배치하고, 300DPI 고화질 PDF·ZIP으로 받거나 바로 인쇄합니다.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>A4 이미지 출력기</h1>
+  <p class="sub">검색 → 선택 → A4 번호 배치 → 여백 선택 → 300DPI PDF·ZIP·인쇄</p>
+</header>
+
+<main class="app">
+  <!-- 1. 검색 · 업로드 -->
+  <section class="panel" id="panel-search">
+    <h2>1. 이미지 찾기</h2>
+    <form id="search-form" class="row">
+      <select id="source" title="검색 출처">
+        <option value="openverse">Openverse (공개 라이선스)</option>
+        <option value="wikimedia">위키미디어 공용</option>
+        <option value="proxy">내 프록시(구글·네이버)</option>
+      </select>
+      <input id="query" type="search" placeholder="키워드 입력 (예: 사과, apple)" autocomplete="off" required>
+      <button type="submit" class="primary">검색</button>
+    </form>
+    <div class="row small">
+      <label><input type="checkbox" id="only-large"> 큰 이미지만</label>
+      <label><input type="checkbox" id="sort-hires" checked> 고해상도 우선 정렬</label>
+      <button type="button" id="proxy-setup" class="link">프록시 주소 설정</button>
+    </div>
+    <p class="notice">⚠ 검색 결과의 저작권은 각 원작자에게 있습니다. 라이선스(CC 등)와 출처 표시 조건을 꼭 확인하고, 워터마크가 있는 이미지·상업 스톡 이미지는 쓰지 마세요.</p>
+
+    <div id="dropzone" class="dropzone" tabindex="0">
+      내 PC 이미지를 여기로 끌어다 놓거나 <button type="button" id="pick-files" class="link">파일 선택</button>
+      <input type="file" id="file-input" accept="image/*" multiple hidden>
+    </div>
+
+    <div id="search-status" class="status"></div>
+    <div id="results" class="results"></div>
+    <div class="row center"><button type="button" id="more" hidden>결과 더 보기</button></div>
+  </section>
+
+  <!-- 2. 선택 목록 · 옵션 -->
+  <section class="panel" id="panel-select">
+    <h2>2. 고른 이미지 <span id="sel-count" class="pill">0장</span></h2>
+    <p class="hint">클릭한 순서대로 번호가 붙습니다. 끌어서 순서를 바꾸거나 ◀ ▶로 옮기세요.</p>
+    <ol id="selected" class="selected"></ol>
+    <div class="row"><button type="button" id="clear-sel" class="ghost">모두 비우기</button></div>
+
+    <h2>3. 배치 설정</h2>
+    <div class="opts">
+      <label>한 장에 몇 칸
+        <select id="per-page">
+          <option value="auto">자동</option>
+          <option value="1">1칸 (1×1)</option>
+          <option value="2">2칸 (1×2)</option>
+          <option value="3">3칸 (1×3)</option>
+          <option value="4" selected>4칸 (2×2)</option>
+          <option value="6">6칸 (2×3)</option>
+          <option value="8">8칸 (2×4)</option>
+          <option value="9">9칸 (3×3)</option>
+          <option value="12">12칸 (3×4)</option>
+          <option value="16">16칸 (4×4)</option>
+          <option value="20">20칸 (4×5)</option>
+        </select>
+      </label>
+      <label>여백
+        <select id="margin">
+          <option value="0">여백 없음 (0mm)</option>
+          <option value="2" selected>최소 여백 (2mm)</option>
+          <option value="5">프린터 안전 (5mm)</option>
+          <option value="10">기본 문서 (10mm)</option>
+        </select>
+      </label>
+      <label>칸 사이 간격
+        <select id="gap">
+          <option value="0">0mm</option>
+          <option value="2" selected>2mm</option>
+          <option value="4">4mm</option>
+        </select>
+      </label>
+      <label>이미지 맞춤
+        <select id="fit">
+          <option value="contain" selected>전체 보이기 (잘림 없음)</option>
+          <option value="cover">칸 꽉 채우기 (가장자리 잘림)</option>
+        </select>
+      </label>
+      <label>번호 위치
+        <select id="badge-pos">
+          <option value="tl" selected>왼쪽 위</option>
+          <option value="tr">오른쪽 위</option>
+          <option value="bl">왼쪽 아래</option>
+          <option value="br">오른쪽 아래</option>
+          <option value="none">번호 숨기기</option>
+        </select>
+      </label>
+      <label>번호 크기
+        <select id="badge-size">
+          <option value="6">작게 (6mm)</option>
+          <option value="9" selected>보통 (9mm)</option>
+          <option value="13">크게 (13mm)</option>
+        </select>
+      </label>
+      <label>번호 시작
+        <input type="number" id="badge-start" value="1" min="0" max="9999">
+      </label>
+      <label class="check"><input type="checkbox" id="no-upscale"> 작은 이미지는 늘리지 않기 (선명도 우선)</label>
+      <label class="check"><input type="checkbox" id="cut-lines"> 칸 테두리(재단선) 표시</label>
+    </div>
+    <p class="notice small" id="margin-note">대부분의 사무실 복합기는 종이 가장자리 약 3~5mm를 인쇄하지 못합니다. 0mm·2mm는 가장자리가 조금 잘릴 수 있어요.</p>
+
+    <h2>4. 출력</h2>
+    <div class="row wrap">
+      <button type="button" id="btn-pdf" class="primary">PDF 받기 (300DPI)</button>
+      <button type="button" id="btn-zip">ZIP 받기 (페이지별 PNG)</button>
+      <button type="button" id="btn-print">바로 인쇄</button>
+    </div>
+    <div class="row small">
+      <label>PDF 화질
+        <select id="pdf-quality">
+          <option value="jpeg95" selected>고화질 JPEG 95% (파일 작음)</option>
+          <option value="png">무손실 PNG (파일 큼)</option>
+        </select>
+      </label>
+    </div>
+    <div id="out-status" class="status"></div>
+    <progress id="progress" max="100" value="0" hidden></progress>
+  </section>
+
+  <!-- 3. 미리보기 -->
+  <section class="panel" id="panel-preview">
+    <h2>미리보기 <span id="page-count" class="pill">0쪽</span></h2>
+    <div class="legend small"><span class="q ok"></span>300DPI 이상 <span class="q mid"></span>200~299DPI <span class="q low"></span>200DPI 미만(흐릴 수 있음)</div>
+    <div id="pages" class="pages"></div>
+  </section>
+</main>
+
+<!-- 인쇄 전용 영역: 300DPI로 미리 그린 페이지 이미지를 A4 한 장에 하나씩 -->
+<div id="print-root" aria-hidden="true"></div>
+
+<footer class="foot small">a4print · 정적 웹앱(GitHub Pages) · 선택한 이미지는 내 브라우저 안에서만 처리됩니다.</footer>
+
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
