@@ -1,7 +1,7 @@
 // 이미지 검색: 브라우저에서 바로 부를 수 있는(CORS 허용) 공식 API만 씁니다.
 // 구글·네이버는 직접 긁지 않고, worker/ 폴더의 프록시(키는 서버에만 보관)를 거칩니다.
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 20; // Openverse 익명 요청은 한 번에 최대 20개
 
 /** 공통 결과 형식 */
 function item(o) {
