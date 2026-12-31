@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A4 이미지 출력기 · a4print</title>
 <meta name="description" content="이미지를 검색·선택해 A4에 번호를 붙여 배치하고, 300DPI 고화질 PDF·ZIP으로 받거나 바로 인쇄합니다.">
-<script>window.A4P_VER="10";fetch("version.txt",{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(v&&v!==window.A4P_VER&&!sessionStorage.getItem("a4p-r"+v)){sessionStorage.setItem("a4p-r"+v,"1");location.replace(location.pathname+"?v="+v);}}).catch(function(){});</script>
-<link rel="stylesheet" href="css/style.css?v=10">
+<script>window.A4P_VER="11";fetch("version.txt",{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(v&&v!==window.A4P_VER&&!sessionStorage.getItem("a4p-r"+v)){sessionStorage.setItem("a4p-r"+v,"1");location.replace(location.pathname+"?v="+v);}}).catch(function(){});</script>
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <header class="topbar">
@@ -174,6 +174,31 @@
   <!-- 3. 미리보기 -->
   <section class="panel" id="panel-preview">
     <h2>미리보기 <span id="page-count" class="pill">0쪽</span></h2>
+    <details id="wp-box" class="urlbox">
+      <summary><b>이대로 바탕화면으로 쓰기</b> (Windows)</summary>
+      <div class="row small wrap">
+        <label>페이지 <select id="wp-page"><option value="0">1쪽</option></select></label>
+        <label>배경 방식
+          <select id="wp-style">
+            <option value="fill" selected>채우기 (화면 꽉 차게, 가장자리 잘림)</option>
+            <option value="fit">맞춤 (전체 보이기, 남는 곳은 검정)</option>
+            <option value="stretch">늘이기 (화면에 맞게 늘림, 비율 바뀜)</option>
+            <option value="center">가운데 (1장만 가운데)</option>
+            <option value="tile">바둑판식 (반복해서 깔기)</option>
+            <option value="span">스팬 (모니터 여러 대에 걸쳐서)</option>
+          </select>
+        </label>
+        <label class="inline"><input type="checkbox" id="wp-badges"> 번호도 넣기</label>
+      </div>
+      <div class="row wrap">
+        <button type="button" id="wp-preview">바탕화면 미리보기</button>
+        <button type="button" id="wp-download" class="primary">바탕화면 적용 파일 받기</button>
+      </div>
+      <div id="wp-status" class="status"></div>
+      <canvas id="wp-sim" width="480" height="270" hidden></canvas>
+      <p class="hint">웹페이지는 보안상 바탕화면을 직접 바꿀 수 없어요. 받은 <b>.bat 파일을 한 번 더블클릭</b>하면 그림이 <code>사진\a4print</code> 폴더에 저장되고 바탕화면이 바뀝니다. 바꾸는 곳은 지금 사용자 계정의 바탕화면 설정(배경 그림·맞춤 방식) 두 가지뿐입니다. 처음 실행 때 Windows가 "PC 보호" 창을 띄우면 <b>추가 정보 → 실행</b>을 누르세요.</p>
+      <details class="small"><summary>적용 파일이 하는 일 (원문 보기)</summary><pre id="wp-script" class="script"></pre></details>
+    </details>
     <div class="legend small"><span class="q ok"></span>300DPI 이상 <span class="q mid"></span>200~299DPI <span class="q low"></span>200DPI 미만(흐릴 수 있음)</div>
     <div id="pages" class="pages"></div>
   </section>
@@ -184,8 +209,8 @@
 
 <footer class="foot small">a4print · 정적 웹앱(GitHub Pages) · 선택한 이미지는 내 브라우저 안에서만 처리됩니다.</footer>
 
-<script src="lib/jspdf.umd.min.js?v=10"></script>
-<script src="lib/jszip.min.js?v=10"></script>
-<script type="module" src="js/app.js?v=10"></script>
+<script src="lib/jspdf.umd.min.js?v=11"></script>
+<script src="lib/jszip.min.js?v=11"></script>
+<script type="module" src="js/app.js?v=11"></script>
 </body>
 </html>

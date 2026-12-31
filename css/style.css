@@ -94,3 +94,7 @@ progress { width: 100%; }
 .urlbox summary { cursor: pointer; }
 .urlbox label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
 #page-url { flex: 1; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+
+#wp-sim { width: 100%; height: auto; border-radius: 6px; border: 6px solid #1f2937; margin-top: 6px; background: #000; }
+.urlbox label.inline { flex-direction: row; align-items: center; gap: 4px; color: var(--text); }
+pre.script { white-space: pre-wrap; word-break: break-all; background: #0f172a; color: #e2e8f0; padding: 8px; border-radius: 6px; font-size: 11px; max-height: 260px; overflow: auto; }

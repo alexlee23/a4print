@@ -1,8 +1,9 @@
 // 화면 동작: 검색 결과 → 선택(순서) → 배치 옵션 → 미리보기 → PDF/ZIP/인쇄
-import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=10';
-import { searchImages, getProxyBase, setProxyBase } from './search.js?v=10';
-import { collectFromUrl } from './crawl.js?v=10';
-import { exportPDF, exportZIP, printPages, badgeSizeFor, downloadOriginals } from './render.js?v=10';
+import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=11';
+import { searchImages, getProxyBase, setProxyBase } from './search.js?v=11';
+import { collectFromUrl } from './crawl.js?v=11';
+import { exportPDF, exportZIP, printPages, badgeSizeFor, downloadOriginals, renderPage, download } from './render.js?v=11';
+import { STYLES, screenSize, wallpaperCanvas, simulate, psScript, buildBat } from './wallpaper.js?v=11';
 
 const $ = s => document.querySelector(s);
 const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
@@ -125,6 +126,42 @@ async function runOriginals() {
   finally { btn.disabled = false; }
 }
 
+// ---------- 바탕화면으로 쓰기 ----------
+let wpCache = null; // { key, canvas }
+async function wallpaperImage() {
+  if (!state.selected.length) throw new Error('먼저 이미지를 골라 주세요.');
+  const o = { ...opts(), printBadges: $('#wp-badges').checked };
+  const pages = buildPages(state.selected.length, o);
+  const pi = Math.min(+$('#wp-page').value || 0, pages.length - 1);
+  const scr = screenSize(), style = $('#wp-style').value;
+  const key = JSON.stringify([o, pi, state.selected.map(x => x.id), scr, style]);
+  if (wpCache && wpCache.key === key) return wpCache;
+  const page = document.createElement('canvas');
+  const failed = await renderPage(page, pages[pi], state.selected, o);
+  wpCache = { key, canvas: wallpaperCanvas(page, style, scr), scr, style, failed, pi };
+  return wpCache;
+}
+async function runWallpaper(kind) {
+  const btns = [$('#wp-preview'), $('#wp-download')]; btns.forEach(b => (b.disabled = true));
+  setStatus('#wp-status', '바탕화면용 그림을 만드는 중…');
+  try {
+    const w = await wallpaperImage();
+    const sim = $('#wp-sim'); sim.hidden = false; simulate(sim, w.canvas, w.scr, w.style);
+    const name = `wallpaper-${Date.now()}.jpg`;
+    const ps = psScript(name, w.style);
+    $('#wp-script').textContent = buildBat(ps, '(그림 데이터 생략)', w.style).replace(/\r\n/g, '\n');
+    let msg = `내 화면 ${w.scr.w}×${w.scr.h} 기준, ${STYLES[w.style].label}로 보이는 모습입니다.`;
+    if (kind === 'download') {
+      const data = w.canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+      download(new Blob([buildBat(ps, data, w.style)], { type: 'application/octet-stream' }), `a4print-wallpaper-p${w.pi + 1}.bat`);
+      msg = `적용 파일을 받았습니다(${Math.round(data.length / 1024 / 1024 * 0.75 * 10) / 10}MB 그림 포함). 다운로드 폴더에서 더블클릭하면 바탕화면이 바뀝니다.`;
+    }
+    if (w.failed.length) msg += `\n⚠ ${w.failed.join(', ')}번 이미지는 불러오지 못해 빈칸입니다.`;
+    setStatus('#wp-status', msg, w.failed.length > 0);
+  } catch (e) { setStatus('#wp-status', e.message || '바탕화면 그림을 만들지 못했습니다.', true); }
+  finally { btns.forEach(b => (b.disabled = false)); }
+}
+
 // ---------- 내 PC 파일 ----------
 function addFiles(files) {
   const list = [...files].filter(f => f.type.startsWith('image/'));
@@ -176,6 +213,9 @@ function renderPreview() {
   const box = $('#pages'); box.innerHTML = '';
   const o = opts(); const pages = buildPages(state.selected.length, o);
   $('#page-count').textContent = `${pages.length}쪽`;
+  const wp = $('#wp-page'), cur = wp.value;
+  wp.innerHTML = (pages.length ? pages : [0]).map((_, i) => `<option value="${i}">${i + 1}쪽</option>`).join('');
+  wp.value = cur < Math.max(pages.length, 1) ? cur : '0';
   if (!pages.length) { box.innerHTML = '<div class="empty">이미지를 고르면 A4 배치가 여기에 보입니다.</div>'; return; }
   const px = v => `${(v * PREV).toFixed(2)}px`;
   pages.forEach((p, pi) => {
@@ -245,6 +285,8 @@ function init() {
   loadOpts();
   $('#search-form').onsubmit = e => { e.preventDefault(); runSearch(false); };
   $('#more').onclick = () => runSearch(true);
+  $('#wp-preview').onclick = () => runWallpaper('preview');
+  $('#wp-download').onclick = () => runWallpaper('download');
   $('#sel-all').onclick = selectAllResults;
   $('#sel-none').onclick = deselectResults;
   $('#dl-originals').onclick = runOriginals;
