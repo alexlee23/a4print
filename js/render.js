@@ -1,6 +1,6 @@
 // 300DPI(2480×3508px) 캔버스에 A4 페이지를 그리고 PDF·ZIP·인쇄로 내보냅니다.
-import { A4, PX_PER_MM, PAGE_PX, placeImage, badgeCenter } from './layout.js?v=3';
-import { getProxyBase } from './search.js?v=3';
+import { A4, PX_PER_MM, PAGE_PX, placeImage, badgeCenter } from './layout.js?v=4';
+import { getProxyBase } from './search.js?v=4';
 
 const cache = new Map(); // id -> Promise<HTMLImageElement>
 

@@ -89,3 +89,8 @@ progress { width: 100%; }
   #print-root .sheet:last-child { page-break-after: auto; break-after: auto; }
   #print-root img { display: block; width: 210mm; height: 297mm; }
 }
+
+.urlbox { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 10px 0; background: #f8fafc; }
+.urlbox summary { cursor: pointer; }
+.urlbox label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
+#page-url { flex: 1; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }

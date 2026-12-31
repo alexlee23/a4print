@@ -1,7 +1,8 @@
 // 화면 동작: 검색 결과 → 선택(순서) → 배치 옵션 → 미리보기 → PDF/ZIP/인쇄
-import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=3';
-import { searchImages, getProxyBase, setProxyBase } from './search.js?v=3';
-import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js?v=3';
+import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=4';
+import { searchImages, getProxyBase, setProxyBase } from './search.js?v=4';
+import { collectFromUrl } from './crawl.js?v=4';
+import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js?v=4';
 
 const $ = s => document.querySelector(s);
 const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
@@ -9,16 +10,16 @@ const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
 const state = { results: [], selected: [], q: '', source: 'openverse', page: 1, busy: false };
 
 // ---------- 옵션 ----------
-const OPT_IDS = ['per-page', 'margin', 'gap', 'fit', 'badge-pos', 'badge-size', 'badge-start', 'no-upscale', 'cut-lines', 'pdf-quality', 'source', 'only-large', 'sort-hires'];
+const OPT_IDS = ['min-short', 'shape', 'per-page', 'margin', 'gap', 'fit', 'badge-pos', 'badge-size', 'badge-start', 'no-upscale', 'cut-lines', 'pdf-quality', 'source', 'only-large', 'sort-hires'];
 function loadOpts() {
   try {
-    const saved = JSON.parse(localStorage.getItem('a4print.opts') || '{}');
+    const saved = JSON.parse(localStorage.getItem('a4print.opts2') || '{}');
     for (const id of OPT_IDS) { const el = document.getElementById(id); if (!(id in saved)) continue; el.type === 'checkbox' ? (el.checked = saved[id]) : (el.value = saved[id]); }
   } catch (e) { /* 무시 */ }
 }
 function saveOpts() {
   const o = {}; for (const id of OPT_IDS) { const el = document.getElementById(id); o[id] = el.type === 'checkbox' ? el.checked : el.value; }
-  localStorage.setItem('a4print.opts', JSON.stringify(o));
+  localStorage.setItem('a4print.opts2', JSON.stringify(o));
 }
 function opts() {
   return {
@@ -45,10 +46,30 @@ async function runSearch(more) {
     const seen = new Set(state.results.map(x => x.id));
     state.results = sortResults(state.results.concat(r.items.filter(x => !seen.has(x.id))));
     $('#more').hidden = !r.hasMore;
-    setStatus('#search-status', state.results.length ? `${state.results.length}개 결과 · 클릭하면 순서대로 선택됩니다` : '결과가 없습니다. 다른 키워드(영어 포함)로 찾아보세요.');
+    setStatus('#search-status', (state.results.length ? `${state.results.length}개 결과 · 클릭하면 순서대로 선택됩니다` : '결과가 없습니다. 다른 키워드(영어 포함)로 찾거나 아래 "사이트 주소에서 이미지 모으기"를 써 보세요.') + (r.note ? '\n' + r.note : ''));
   } catch (e) {
     setStatus('#search-status', e.message || '검색 중 오류가 났습니다.', true);
   } finally { state.busy = false; renderResults(); }
+}
+
+// ---------- 사이트 주소에서 모으기 ----------
+async function runCollect() {
+  if (state.busy) return;
+  state.busy = true;
+  const btn = document.querySelector('#url-form button'); btn.disabled = true;
+  setStatus('#search-status', '페이지를 읽는 중…');
+  try {
+    const f = { minShort: +$('#min-short').value, shape: $('#shape').value, maxRatio: 2 };
+    const r = await collectFromUrl($('#page-url').value, f, p => {
+      if (p.stage === 'probe') setStatus('#search-status', `이미지 크기 재는 중… ${p.done} / ${p.total}`);
+    });
+    state.results = sortResults(r.items); state.q = ''; $('#more').hidden = true;
+    setStatus('#search-status', r.items.length
+      ? `이미지 후보 ${r.candidates}개 중 조건에 맞는 고화질 ${r.items.length}개 · 클릭하면 순서대로 선택됩니다\n⚠ 이 사이트 이미지의 저작권을 꼭 확인하세요.`
+      : `이미지 후보 ${r.candidates}개를 찾았지만 조건(짧은 변 ${f.minShort}px 이상, 2:1 이내)에 맞는 게 없어요. 최소 크기를 낮춰 보세요.`);
+  } catch (e) {
+    setStatus('#search-status', e.message || '이미지를 모으지 못했습니다.', true);
+  } finally { state.busy = false; btn.disabled = false; renderResults(); }
 }
 
 function cellForQuality() {
@@ -198,6 +219,8 @@ function init() {
   loadOpts();
   $('#search-form').onsubmit = e => { e.preventDefault(); runSearch(false); };
   $('#more').onclick = () => runSearch(true);
+  $('#url-form').onsubmit = e => { e.preventDefault(); runCollect(); };
+  $('#min-short').onchange = saveOpts; $('#shape').onchange = saveOpts;
   $('#sort-hires').onchange = () => { state.results = sortResults(state.results); refresh(); };
   $('#proxy-setup').onclick = () => {
     const v = prompt('내 프록시(Cloudflare Worker 등) 주소를 넣어 주세요.\n예: https://a4print-proxy.내계정.workers.dev\n비우면 삭제됩니다.', getProxyBase());

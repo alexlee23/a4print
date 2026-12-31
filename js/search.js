@@ -14,6 +14,7 @@ function item(o) {
 
 async function getJSON(url) {
   const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (res.status === 429) throw new Error('검색 서버가 잠시 요청을 막았습니다(요청이 많음). 1분 뒤 다시 하거나 출처를 바꿔 보세요.');
   if (!res.ok) throw new Error(`검색 서버 응답 오류 (${res.status})`);
   return res.json();
 }
@@ -69,10 +70,25 @@ async function proxy(q, page, large) {
   return { items: (d.items || []).map(item), hasMore: !!d.hasMore };
 }
 
+// 자동: 위키미디어 + Openverse 를 함께 부르고, 한쪽이 막혀도(예: Openverse 429 요청 제한) 다른 쪽 결과를 보여 줍니다.
+async function auto(q, page, large) {
+  const [a, b] = await Promise.allSettled([wikimedia(q, page, large), openverse(q, page, large)]);
+  if (a.status === 'rejected' && b.status === 'rejected') throw a.reason;
+  const A = a.status === 'fulfilled' ? a.value : { items: [], hasMore: false };
+  const B = b.status === 'fulfilled' ? b.value : { items: [], hasMore: false };
+  const items = [];
+  for (let i = 0; i < Math.max(A.items.length, B.items.length); i++) {
+    if (A.items[i]) items.push(A.items[i]);
+    if (B.items[i]) items.push(B.items[i]);
+  }
+  return { items, hasMore: A.hasMore || B.hasMore, note: b.status === 'rejected' ? 'Openverse는 잠시 요청이 많아 위키미디어 결과만 보여 드려요.' : '' };
+}
+
 export async function searchImages(source, q, page, large) {
   if (source === 'wikimedia') return wikimedia(q, page, large);
+  if (source === 'openverse') return openverse(q, page, large);
   if (source === 'proxy') return proxy(q, page, large);
-  return openverse(q, page, large);
+  return auto(q, page, large);
 }
 
 export function getProxyBase() { return localStorage.getItem('a4print.proxy') || ''; }
