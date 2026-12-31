@@ -1,8 +1,8 @@
 // 화면 동작: 검색 결과 → 선택(순서) → 배치 옵션 → 미리보기 → PDF/ZIP/인쇄
-import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=4';
-import { searchImages, getProxyBase, setProxyBase } from './search.js?v=4';
-import { collectFromUrl } from './crawl.js?v=4';
-import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js?v=4';
+import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=5';
+import { searchImages, getProxyBase, setProxyBase } from './search.js?v=5';
+import { collectFromUrl } from './crawl.js?v=5';
+import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js?v=5';
 
 const $ = s => document.querySelector(s);
 const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
@@ -10,7 +10,7 @@ const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
 const state = { results: [], selected: [], q: '', source: 'openverse', page: 1, busy: false };
 
 // ---------- 옵션 ----------
-const OPT_IDS = ['min-short', 'shape', 'per-page', 'margin', 'gap', 'fit', 'badge-pos', 'badge-size', 'badge-start', 'no-upscale', 'cut-lines', 'pdf-quality', 'source', 'only-large', 'sort-hires'];
+const OPT_IDS = ['min-short', 'shape', 'per-page', 'margin', 'gap', 'fit', 'badge-pos', 'badge-size', 'badge-start', 'print-badges', 'no-upscale', 'cut-lines', 'pdf-quality', 'source', 'only-large', 'sort-hires'];
 function loadOpts() {
   try {
     const saved = JSON.parse(localStorage.getItem('a4print.opts2') || '{}');
@@ -25,7 +25,7 @@ function opts() {
   return {
     perPage: $('#per-page').value, margin: +$('#margin').value, gap: +$('#gap').value, fit: $('#fit').value,
     badgePos: $('#badge-pos').value, badgeSize: +$('#badge-size').value, badgeStart: parseInt($('#badge-start').value, 10) || 0,
-    noUpscale: $('#no-upscale').checked, cutLines: $('#cut-lines').checked, pdfQuality: $('#pdf-quality').value,
+    printBadges: $('#print-badges').checked, noUpscale: $('#no-upscale').checked, cutLines: $('#cut-lines').checked, pdfQuality: $('#pdf-quality').value,
   };
 }
 
@@ -201,7 +201,8 @@ async function runOutput(kind) {
     const fn = kind === 'pdf' ? exportPDF : kind === 'zip' ? exportZIP : printPages;
     const failed = await fn(pages, state.selected, o, f => (bar.value = Math.round(f * 100)));
     const lowCount = pages.flatMap(p => p.cells).filter(c => { const it = state.selected[c.index]; return qualityOf(placeImage(c, it.width, it.height, o.fit, o.noUpscale).dpi) === 'low'; }).length;
-    let msg = kind === 'print' ? '인쇄 창을 열었습니다. 배율 100%(실제 크기), "용지에 맞춤" 끄기를 확인하세요.' : '다운로드를 시작했습니다.';
+    let msg = o.printBadges ? '' : '번호 없이 만들었습니다(번호는 화면에서만 보임). ';
+    msg += kind === 'print' ? '인쇄 창을 열었습니다. 배율 100%(실제 크기), "용지에 맞춤" 끄기를 확인하세요.' : '다운로드를 시작했습니다.';
     if (lowCount) msg += `\n⚠ 해상도가 낮은 이미지 ${lowCount}장은 흐리게 나올 수 있어요.`;
     if (failed.length) msg += `\n⚠ ${[...new Set(failed)].map(n => n - 1 + o.badgeStart).join(', ')}번 이미지는 원본을 불러오지 못해 빈칸으로 넣었습니다(사이트 차단). 다른 이미지로 바꾸거나 내 PC에 저장 후 올려 주세요.`;
     setStatus('#out-status', msg, failed.length > 0);
@@ -226,7 +227,7 @@ function init() {
     const v = prompt('내 프록시(Cloudflare Worker 등) 주소를 넣어 주세요.\n예: https://a4print-proxy.내계정.workers.dev\n비우면 삭제됩니다.', getProxyBase());
     if (v !== null) { setProxyBase(v); setStatus('#search-status', v ? '프록시 주소를 저장했습니다.' : '프록시 주소를 지웠습니다.'); }
   };
-  for (const id of ['per-page', 'margin', 'gap', 'fit', 'badge-pos', 'badge-size', 'badge-start', 'no-upscale', 'cut-lines', 'pdf-quality', 'source', 'only-large'])
+  for (const id of ['per-page', 'margin', 'gap', 'fit', 'badge-pos', 'badge-size', 'badge-start', 'print-badges', 'no-upscale', 'cut-lines', 'pdf-quality', 'source', 'only-large'])
     document.getElementById(id).addEventListener('change', refresh);
   $('#clear-sel').onclick = () => { state.selected = []; refresh(); };
   $('#btn-pdf').onclick = () => runOutput('pdf');

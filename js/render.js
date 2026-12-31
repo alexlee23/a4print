@@ -1,6 +1,6 @@
 // 300DPI(2480×3508px) 캔버스에 A4 페이지를 그리고 PDF·ZIP·인쇄로 내보냅니다.
-import { A4, PX_PER_MM, PAGE_PX, placeImage, badgeCenter } from './layout.js?v=4';
-import { getProxyBase } from './search.js?v=4';
+import { A4, PX_PER_MM, PAGE_PX, placeImage, badgeCenter } from './layout.js?v=5';
+import { getProxyBase } from './search.js?v=5';
 
 const cache = new Map(); // id -> Promise<HTMLImageElement>
 
@@ -68,7 +68,7 @@ export async function renderPage(canvas, page, items, opts) {
       ctx.save(); ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = mm(0.2); ctx.setLineDash([mm(1.5), mm(1)]);
       ctx.strokeRect(mm(cell.x), mm(cell.y), mm(cell.w), mm(cell.h)); ctx.restore();
     }
-    if (opts.badgePos !== 'none') drawBadge(ctx, cell, cell.index + opts.badgeStart, opts);
+    if (opts.printBadges && opts.badgePos !== 'none') drawBadge(ctx, cell, cell.index + opts.badgeStart, opts);
   }
   return failed;
 }
