@@ -1,7 +1,7 @@
 // 화면 동작: 검색 결과 → 선택(순서) → 배치 옵션 → 미리보기 → PDF/ZIP/인쇄
-import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js';
-import { searchImages, getProxyBase, setProxyBase } from './search.js';
-import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js';
+import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=3';
+import { searchImages, getProxyBase, setProxyBase } from './search.js?v=3';
+import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js?v=3';
 
 const $ = s => document.querySelector(s);
 const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
