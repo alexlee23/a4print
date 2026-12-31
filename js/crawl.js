@@ -124,7 +124,7 @@ export async function collectFromUrl(rawUrl, f, onProgress) {
     const s = sizes[i]; if (!s || !s.w) return;
     loaded++;
     const short = Math.min(s.w, s.h), long = Math.max(s.w, s.h), ratio = long / short;
-    if (short < f.minShort) return;
+    if (short < Math.max(f.minShort, 50)) return;  // 50px 미만(아이콘·추적 픽셀)은 늘 뺌
     if (ratio > f.maxRatio) return;               // 띠 배너·아주 길쭉한 이미지 제외
     if (f.shape === 'square' && ratio > 1.15) return;
     if (f.shape === 'landscape' && s.w <= s.h) return;
