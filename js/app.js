@@ -1,8 +1,8 @@
 // 화면 동작: 검색 결과 → 선택(순서) → 배치 옵션 → 미리보기 → PDF/ZIP/인쇄
-import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=7';
-import { searchImages, getProxyBase, setProxyBase } from './search.js?v=7';
-import { collectFromUrl } from './crawl.js?v=7';
-import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js?v=7';
+import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=8';
+import { searchImages, getProxyBase, setProxyBase } from './search.js?v=8';
+import { collectFromUrl } from './crawl.js?v=8';
+import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js?v=8';
 
 const $ = s => document.querySelector(s);
 const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
@@ -65,7 +65,7 @@ async function runCollect() {
     });
     state.results = sortResults(r.items); state.q = ''; $('#more').hidden = true;
     setStatus('#search-status', r.items.length
-      ? `이미지 후보 ${r.candidates}개 중 조건에 맞는 고화질 ${r.items.length}개 · 클릭하면 순서대로 선택됩니다\n⚠ 이 사이트 이미지의 저작권을 꼭 확인하세요.`
+      ? `이미지 후보 ${r.candidates}개 중 조건에 맞는 이미지 ${r.items.length}개 · 클릭하면 순서대로 선택됩니다\n⚠ 이 사이트 이미지의 저작권을 꼭 확인하세요.`
       : `이미지 후보 ${r.candidates}개를 찾았지만 조건(짧은 변 ${f.minShort}px 이상, 2:1 이내)에 맞는 게 없어요. 최소 크기를 낮춰 보세요.`);
   } catch (e) {
     setStatus('#search-status', e.message || '이미지를 모으지 못했습니다.', true);
