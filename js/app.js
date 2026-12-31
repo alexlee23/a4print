@@ -1,9 +1,9 @@
 // 화면 동작: 검색 결과 → 선택(순서) → 배치 옵션 → 미리보기 → PDF/ZIP/인쇄
-import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=11';
-import { searchImages, getProxyBase, setProxyBase } from './search.js?v=11';
-import { collectFromUrl } from './crawl.js?v=11';
-import { exportPDF, exportZIP, printPages, badgeSizeFor, downloadOriginals, renderPage, download } from './render.js?v=11';
-import { STYLES, screenSize, wallpaperCanvas, simulate, psScript, buildBat } from './wallpaper.js?v=11';
+import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=12';
+import { searchImages, getProxyBase, setProxyBase } from './search.js?v=12';
+import { collectFromUrl } from './crawl.js?v=12';
+import { exportPDF, exportZIP, printPages, badgeSizeFor, downloadOriginals, renderPage, download, loadForCanvas } from './render.js?v=12';
+import { STYLES, screenSize, wallpaperCanvas, simulate, psScript, buildBat, arrangeCanvas } from './wallpaper.js?v=12';
 
 const $ = s => document.querySelector(s);
 const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
@@ -136,6 +136,14 @@ async function wallpaperImage() {
   const scr = screenSize(), style = $('#wp-style').value;
   const key = JSON.stringify([o, pi, state.selected.map(x => x.id), scr, style]);
   if (wpCache && wpCache.key === key) return wpCache;
+  if (style === 'arrange') {
+    const imgs = [], failed = [];
+    for (let i = 0; i < state.selected.length; i++) {
+      try { imgs.push(await loadForCanvas(state.selected[i])); } catch (e) { imgs.push(null); failed.push(i + o.badgeStart); }
+    }
+    wpCache = { key, canvas: arrangeCanvas(imgs, scr, { badges: o.printBadges, start: o.badgeStart }), scr, style, failed, pi: -1 };
+    return wpCache;
+  }
   const page = document.createElement('canvas');
   const failed = await renderPage(page, pages[pi], state.selected, o);
   wpCache = { key, canvas: wallpaperCanvas(page, style, scr), scr, style, failed, pi };
@@ -150,10 +158,10 @@ async function runWallpaper(kind) {
     const name = `wallpaper-${Date.now()}.jpg`;
     const ps = psScript(name, w.style);
     $('#wp-script').textContent = buildBat(ps, '(그림 데이터 생략)', w.style).replace(/\r\n/g, '\n');
-    let msg = `내 화면 ${w.scr.w}×${w.scr.h} 기준, ${STYLES[w.style].label}로 보이는 모습입니다.`;
+    let msg = `내 화면 ${w.scr.w}×${w.scr.h} 기준, ${STYLES[w.style].label}로 보이는 모습입니다.` + (w.pi < 0 ? ` (고른 작품 ${state.selected.length}장)` : '');
     if (kind === 'download') {
       const data = w.canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
-      download(new Blob([buildBat(ps, data, w.style)], { type: 'application/octet-stream' }), `a4print-wallpaper-p${w.pi + 1}.bat`);
+      download(new Blob([buildBat(ps, data, w.style)], { type: 'application/octet-stream' }), (w.pi < 0 ? 'a4print-wallpaper-arranged.bat' : `a4print-wallpaper-p${w.pi + 1}.bat`));
       msg = `적용 파일을 받았습니다(${Math.round(data.length / 1024 / 1024 * 0.75 * 10) / 10}MB 그림 포함). 다운로드 폴더에서 더블클릭하면 바탕화면이 바뀝니다.`;
     }
     if (w.failed.length) msg += `\n⚠ ${w.failed.join(', ')}번 이미지는 불러오지 못해 빈칸입니다.`;

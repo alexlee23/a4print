@@ -4,6 +4,7 @@
 
 // Windows 설정 > 개인 설정 > 배경 의 "맞춤 선택"과 같은 값
 export const STYLES = {
+  arrange: { label: '화면에 맞춰 다시 배치 (작품 전부, 자르기·늘이기 없음)', style: '10', tile: '0' },
   fill:    { label: '채우기 (화면 꽉 차게, 가장자리 잘림)', style: '10', tile: '0' },
   fit:     { label: '맞춤 (전체 보이기, 남는 곳은 검정)',   style: '6',  tile: '0' },
   stretch: { label: '늘이기 (화면에 맞게 늘림, 비율 바뀜)', style: '2',  tile: '0' },
@@ -34,7 +35,7 @@ export function simulate(out, img, scr, styleKey) {
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   const iw = img.width, ih = img.height;
   if (styleKey === 'stretch') x.drawImage(img, 0, 0, W, H);
-  else if (styleKey === 'fill' || styleKey === 'span') { const s = Math.max(W / iw, H / ih); x.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s); }
+  else if (styleKey === 'fill' || styleKey === 'span' || styleKey === 'arrange') { const s = Math.max(W / iw, H / ih); x.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s); }
   else if (styleKey === 'fit') { const s = Math.min(W / iw, H / ih); x.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s); }
   else if (styleKey === 'center') { const w = iw * k, h = ih * k; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
   else if (styleKey === 'tile') { const w = iw * k, h = ih * k; for (let yy = 0; yy < H; yy += h) for (let xx = 0; xx < W; xx += w) x.drawImage(img, xx, yy, w, h); }
@@ -82,4 +83,63 @@ export function buildBat(ps, imageBase64, styleKey) {
     ':: ---- Image data (JPEG, base64) ----',
   ];
   return head.join('\r\n') + '\r\n::IMAGE_BASE64::\r\n' + imageBase64 + '\r\n';
+}
+
+/**
+ * 화면 비율에 맞춰 작품 다시 배치 (바탕화면 전용, A4 배치와 별개)
+ * 줄마다 높이를 같게 하고 가로를 꽉 채우는 '정렬 줄' 방식: 작품을 자르거나 늘이지 않고(비율 유지)
+ * 줄 수를 1줄부터 n줄까지 모두 계산해 화면에서 작품이 가장 크게 보이는 배치를 고릅니다.
+ * @param imgs  [{img, w, h}] 고른 순서대로, 불러오지 못한 것은 null
+ */
+export function justifiedLayout(aspects, W, H, gap) {
+  const n = aspects.length;
+  if (!n) return [];
+  const total = aspects.reduce((a, b) => a + b, 0);
+  let best = null;
+  for (let r = 1; r <= n; r++) {
+    // 순서를 지키며 r줄로 나누기: 누적 가로비가 total/r 의 배수에 가장 가까운 곳에서 자름
+    const rows = []; let start = 0, cum = 0;
+    for (let k = 1; k <= r; k++) {
+      if (k === r) { rows.push([start, n]); break; }
+      const target = total * k / r; let end = start + 1; cum += aspects[start];
+      while (end < n - (r - k) && Math.abs(cum + aspects[end] - target) < Math.abs(cum - target)) { cum += aspects[end]; end++; }
+      rows.push([start, end]); start = end;
+    }
+    // 각 줄을 화면 가로에 맞춘 높이 → 전체가 세로를 넘으면 같은 배율로 줄임
+    const rowH = rows.map(([a, b]) => (W - 2 * gap - (b - a - 1) * gap) / aspects.slice(a, b).reduce((x, y) => x + y, 0));
+    const sumH = rowH.reduce((x, y) => x + y, 0), avail = H - 2 * gap - (rows.length - 1) * gap;
+    const s = Math.min(1, avail / sumH);
+    const area = rows.reduce((acc, [a, b], i) => acc + aspects.slice(a, b).reduce((x, y) => x + y * (rowH[i] * s) ** 2, 0), 0);
+    if (!best || area > best.area) best = { area, rows, rowH: rowH.map(h => h * s), s };
+  }
+  // 좌표 계산 (가운데 정렬)
+  const out = []; const totalH = best.rowH.reduce((x, y) => x + y, 0) + (best.rows.length - 1) * gap;
+  let y = (H - totalH) / 2;
+  best.rows.forEach(([a, b], i) => {
+    const h = best.rowH[i]; const rowW = aspects.slice(a, b).reduce((x, q) => x + q * h, 0) + (b - a - 1) * gap;
+    let x = (W - rowW) / 2;
+    for (let j = a; j < b; j++) { const w = aspects[j] * h; out[j] = { x, y, w, h }; x += w + gap; }
+    y += h + gap;
+  });
+  return out;
+}
+
+export function arrangeCanvas(imgs, scr, { badges = false, start = 1, bg = '#000' } = {}) {
+  const c = document.createElement('canvas'); c.width = scr.w; c.height = scr.h;
+  const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  const list = imgs.map((m, i) => ({ m, n: i + start })).filter(o => o.m);
+  const gap = Math.max(6, Math.round(scr.w * 0.005));
+  const rects = justifiedLayout(list.map(o => (o.m.naturalWidth || o.m.width) / (o.m.naturalHeight || o.m.height)), scr.w, scr.h, gap);
+  list.forEach((o, i) => {
+    const r = rects[i]; x.drawImage(o.m, r.x, r.y, r.w, r.h);
+    if (badges) {
+      const rad = Math.max(10, Math.min(r.w, r.h) * 0.07);
+      x.beginPath(); x.arc(r.x + rad * 1.3, r.y + rad * 1.3, rad, 0, Math.PI * 2);
+      x.fillStyle = '#111'; x.fill(); x.lineWidth = Math.max(2, rad * 0.12); x.strokeStyle = '#fff'; x.stroke();
+      x.fillStyle = '#fff'; x.font = `700 ${rad * 1.05}px "Malgun Gothic", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(String(o.n), r.x + rad * 1.3, r.y + rad * 1.36);
+    }
+  });
+  return c;
 }
