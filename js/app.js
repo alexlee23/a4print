@@ -1,8 +1,8 @@
 // 화면 동작: 검색 결과 → 선택(순서) → 배치 옵션 → 미리보기 → PDF/ZIP/인쇄
-import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=9';
-import { searchImages, getProxyBase, setProxyBase } from './search.js?v=9';
-import { collectFromUrl } from './crawl.js?v=9';
-import { exportPDF, exportZIP, printPages, badgeSizeFor } from './render.js?v=9';
+import { buildPages, placeImage, qualityOf, badgeCenter, A4 } from './layout.js?v=10';
+import { searchImages, getProxyBase, setProxyBase } from './search.js?v=10';
+import { collectFromUrl } from './crawl.js?v=10';
+import { exportPDF, exportZIP, printPages, badgeSizeFor, downloadOriginals } from './render.js?v=10';
 
 const $ = s => document.querySelector(s);
 const PREV = 2.4; // 미리보기 1mm = 2.4px (css --mm 과 같게)
@@ -78,6 +78,9 @@ function cellForQuality() {
 
 function renderResults() {
   const box = $('#results'); box.innerHTML = '';
+  $('#bulk-bar').hidden = !state.results.length && !state.selected.length;
+  const inSel = state.results.filter(r => state.selected.some(s => s.id === r.id)).length;
+  $('#bulk-info').textContent = `결과 ${state.results.length}개 중 ${inSel}개 선택 · 전체 고른 사진 ${state.selected.length}장`;
   const cell = cellForQuality(), o = opts();
   for (const it of state.results) {
     const idx = state.selected.findIndex(s => s.id === it.id);
@@ -98,6 +101,28 @@ function toggleSelect(it) {
   const i = state.selected.findIndex(s => s.id === it.id);
   i >= 0 ? state.selected.splice(i, 1) : state.selected.push(it);
   refresh();
+}
+
+function selectAllResults() {
+  const ids = new Set(state.selected.map(s => s.id));
+  state.results.forEach(r => { if (!ids.has(r.id)) state.selected.push(r); });
+  refresh();
+}
+function deselectResults() {
+  const ids = new Set(state.results.map(r => r.id));
+  state.selected = state.selected.filter(s => !ids.has(s.id));
+  refresh();
+}
+async function runOriginals() {
+  if (!state.selected.length) { setStatus('#search-status', '먼저 사진을 골라 주세요.', true); return; }
+  const btn = $('#dl-originals'); btn.disabled = true;
+  setStatus('#search-status', `고른 사진 ${state.selected.length}장의 원본을 받는 중…`);
+  try {
+    const start = opts().badgeStart;
+    const failed = await downloadOriginals(state.selected, start, f => setStatus('#search-status', `고른 사진 원본 받는 중… ${Math.round(f * 100)}%`));
+    setStatus('#search-status', '원본 ZIP 다운로드를 시작했습니다. 파일 이름 앞 숫자가 고른 순서예요.' + (failed.length ? `\n⚠ ${failed.join(', ')}번은 사이트가 막아 받지 못했습니다.` : ''), failed.length > 0);
+  } catch (e) { setStatus('#search-status', e.message || '원본을 받지 못했습니다.', true); }
+  finally { btn.disabled = false; }
 }
 
 // ---------- 내 PC 파일 ----------
@@ -220,6 +245,9 @@ function init() {
   loadOpts();
   $('#search-form').onsubmit = e => { e.preventDefault(); runSearch(false); };
   $('#more').onclick = () => runSearch(true);
+  $('#sel-all').onclick = selectAllResults;
+  $('#sel-none').onclick = deselectResults;
+  $('#dl-originals').onclick = runOriginals;
   $('#url-form').onsubmit = e => { e.preventDefault(); runCollect(); };
   $('#min-short').onchange = saveOpts; $('#shape').onchange = saveOpts;
   $('#sort-hires').onchange = () => { state.results = sortResults(state.results); refresh(); };

@@ -1,6 +1,6 @@
 // 300DPI(2480×3508px) 캔버스에 A4 페이지를 그리고 PDF·ZIP·인쇄로 내보냅니다.
-import { A4, PX_PER_MM, PAGE_PX, placeImage, badgeCenter } from './layout.js?v=9';
-import { getProxyBase } from './search.js?v=9';
+import { A4, PX_PER_MM, PAGE_PX, placeImage, badgeCenter } from './layout.js?v=10';
+import { getProxyBase } from './search.js?v=10';
 
 const cache = new Map(); // id -> Promise<HTMLImageElement>
 
@@ -187,4 +187,41 @@ export function withDpi(png, dpi) {
   const out = new Uint8Array(png.length + 21);
   out.set(png.subarray(0, at)); out.set(chunk, at); out.set(png.subarray(at), at + 21);
   return out;
+}
+
+// --- 고른 사진 원본을 그대로 ZIP으로 (A4 배치 없이) ---
+async function fetchBlob(it) {
+  if (it.local) return (await fetch(it.full)).blob();
+  const tries = [it.full];
+  const base = getProxyBase();
+  if (base) tries.push(`${base.replace(/\/$/, '')}/img?url=${encodeURIComponent(it.full)}`);
+  tries.push(`https://wsrv.nl/?url=${encodeURIComponent(it.full)}`);
+  for (const u of tries) {
+    try {
+      const r = await fetch(u, { mode: 'cors', referrerPolicy: 'no-referrer' });
+      if (!r.ok) continue;
+      const b = await r.blob();
+      if (b.type.startsWith('image/') && b.size > 0) return b;
+    } catch (e) { /* 다음 방법 */ }
+  }
+  throw new Error('받기 실패');
+}
+
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
+function safeName(s) { return String(s || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || 'image'; }
+
+export async function downloadOriginals(items, start, onProgress) {
+  const zip = new window.JSZip(); const failed = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    try {
+      const b = await fetchBlob(it);
+      zip.file(`${String(i + start).padStart(3, '0')}_${safeName(it.title)}.${EXT[b.type] || 'jpg'}`, b);
+    } catch (e) { failed.push(i + start); }
+    onProgress && onProgress((i + 1) / items.length);
+  }
+  zip.file('출처_라이선스.txt', credits(items, start));
+  if (failed.length === items.length) throw new Error('사진을 하나도 받지 못했습니다(사이트가 막음).');
+  download(await zip.generateAsync({ type: 'blob', compression: 'STORE' }), `a4print-원본-${stamp()}.zip`);
+  return failed;
 }
